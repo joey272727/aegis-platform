@@ -1,0 +1,164 @@
+{
+  "_comment": "AEGIS Platform — Firestore Schema Reference",
+
+  "collections": {
+    "users": {
+      "_doc": "{uid}",
+      "fields": {
+        "uid": "string",
+        "email": "string",
+        "displayName": "string",
+        "phone": "string",
+        "role": "admin | user | guardian",
+        "isActive": "boolean",
+        "isDisabled": "boolean",
+        "createdAt": "ISO8601 string",
+        "updatedAt": "ISO8601 string",
+        "features": {
+          "canViewMap": "boolean",
+          "canViewSMSLogs": "boolean",
+          "canManageNodes": "boolean",
+          "canManageBuddy": "boolean",
+          "canViewNotifications": "boolean"
+        }
+      },
+      "subcollections": {
+        "buddies": {
+          "_doc": "{buddyId}",
+          "fields": {
+            "id": "string",
+            "userId": "string",
+            "fullName": "string",
+            "phoneNumber": "string",
+            "relationship": "string",
+            "protocolGroup": "Family | Friend | Close Friend | Guardian",
+            "isActive": "boolean",
+            "createdAt": "ISO8601 string"
+          }
+        },
+        "nodes": {
+          "_doc": "{nodeId}",
+          "fields": {
+            "id": "string",
+            "userId": "string",
+            "nodeName": "string",
+            "hardwareId": "string",
+            "status": "online | offline | warning",
+            "isArmed": "boolean",
+            "thermalThreshold": "number (°C)",
+            "targetGroups": "string[]",
+            "latitude": "number",
+            "longitude": "number",
+            "bpm": "number",
+            "bpSystolic": "number",
+            "bpDiastolic": "number",
+            "temperature": "number (°C)",
+            "crowdAssistStatus": "active | inactive | requested",
+            "createdAt": "ISO8601 string",
+            "updatedAt": "ISO8601 string"
+          }
+        },
+        "notifications": {
+          "_doc": "{alertId}",
+          "fields": {
+            "id": "string",
+            "userId": "string",
+            "nodeId": "string",
+            "nodeName": "string",
+            "alertType": "DISTRESS_ALERT | CONFIRMED_FALL | MANUAL_SOS | BUZZER_ALERT",
+            "status": "active | acknowledged | resolved",
+            "triggerSource": "string",
+            "place": "string",
+            "latitude": "number",
+            "longitude": "number",
+            "bpm": "number",
+            "bpSystolic": "number",
+            "bpDiastolic": "number",
+            "temperature": "number",
+            "guardianDistance": "number (meters, optional)",
+            "responseTime": "number (seconds, optional)",
+            "crowdAssistStatus": "active | inactive | requested",
+            "acknowledgedBy": "string (optional)",
+            "acknowledgedAt": "ISO8601 string (optional)",
+            "timestamp": "ISO8601 string",
+            "date": "string",
+            "time": "string"
+          }
+        },
+        "smsLogs": {
+          "_doc": "{logId}",
+          "fields": {
+            "id": "string",
+            "userId": "string",
+            "alertId": "string",
+            "recipientName": "string",
+            "recipientNumber": "string (E.164 format)",
+            "messagePreview": "string",
+            "alertType": "DISTRESS_ALERT | CONFIRMED_FALL | MANUAL_SOS | BUZZER_ALERT",
+            "deliveryStatus": "sent | failed | pending | delivered",
+            "source": "string",
+            "timestamp": "ISO8601 string"
+          }
+        }
+      }
+    },
+
+    "system": {
+      "_doc": "settings",
+      "fields": {
+        "platformName": "string",
+        "smsEnabled": "boolean",
+        "smsGateway": "semaphore | vonage | twilio",
+        "defaultAlertCooldown": "number (seconds)",
+        "maintenanceMode": "boolean",
+        "allowRegistration": "boolean",
+        "defaultFeatures": {
+          "canViewMap": "boolean",
+          "canViewSMSLogs": "boolean",
+          "canManageNodes": "boolean",
+          "canManageBuddy": "boolean",
+          "canViewNotifications": "boolean"
+        }
+      },
+      "subcollections": {
+        "protocolGroups": {
+          "items": {
+            "_doc": "{groupId}",
+            "fields": {
+              "id": "string",
+              "name": "string",
+              "priority": "number",
+              "color": "string (hex)",
+              "autoSMS": "boolean",
+              "description": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+
+  "firestoreRules": {
+    "_note": "Save these as firestore.rules in your project root",
+    "rules": "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    // Users can only read/write their own profile\n    match /users/{uid} {\n      allow read, write: if request.auth != null && request.auth.uid == uid;\n      // Admins can read all users\n      allow read, write: if request.auth != null &&\n        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';\n\n      // Subcollections follow same pattern\n      match /{subcollection}/{docId} {\n        allow read, write: if request.auth != null && request.auth.uid == uid;\n        allow read, write: if request.auth != null &&\n          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';\n      }\n    }\n\n    // System settings — read for all auth, write for admin only\n    match /system/{doc=**} {\n      allow read: if request.auth != null;\n      allow write: if request.auth != null &&\n        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';\n    }\n  }\n}"
+  },
+
+  "realtimeDatabaseSchema": {
+    "_note": "Optional: use RTDB for live node telemetry streaming",
+    "nodes": {
+      "{userId}": {
+        "{nodeId}": {
+          "bpm": "number",
+          "bpSystolic": "number",
+          "bpDiastolic": "number",
+          "temperature": "number",
+          "latitude": "number",
+          "longitude": "number",
+          "status": "string",
+          "crowdAssistStatus": "string",
+          "updatedAt": "number (unix timestamp)"
+        }
+      }
+    }
+  }
+}
